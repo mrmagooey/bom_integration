@@ -77,6 +77,7 @@ ATTR_API_WIND_SPEED_KNOT: Final = "wind_speed_knot"
 ATTR_API_WIND_DIRECTION: Final = "wind_direction"
 ATTR_API_GUST_SPEED_KILOMETRE: Final = "gust_speed_kilometre"
 ATTR_API_GUST_SPEED_KNOT: Final = "gust_speed_knot"
+ATTR_API_CURRENT_UV_INDEX: Final = "current_uv_index"
 
 ATTR_API_TEMP_MAX: Final = "temp_max"
 ATTR_API_TEMP_MIN: Final = "temp_min"
@@ -183,6 +184,11 @@ OBSERVATION_SENSOR_TYPES: tuple[SensorEntityDescription, ...] = (
         name="Dew Point",
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+    ),
+    SensorEntityDescription(
+        key=ATTR_API_CURRENT_UV_INDEX,
+        name="Current UV Index",
         state_class=SensorStateClass.MEASUREMENT,
     ),
 )

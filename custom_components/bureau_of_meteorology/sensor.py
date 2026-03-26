@@ -24,6 +24,7 @@ from zoneinfo import ZoneInfo
 from . import BomDataUpdateCoordinator
 from .const import (
     ATTRIBUTION,
+    ATTR_API_CURRENT_UV_INDEX,
     COLLECTOR,
     CONF_FORECASTS_BASENAME,
     CONF_FORECASTS_CREATE,
@@ -235,6 +236,20 @@ class ObservationSensor(SensorBase):
         attr = {}
 
         tzinfo = zoneinfo.ZoneInfo(self.collector.locations_data["data"]["timezone"])
+
+        if self.sensor_name == ATTR_API_CURRENT_UV_INDEX:
+            attr[ATTR_ATTRIBUTION] = ATTRIBUTION
+            uv_val = self.state
+            if uv_val is not None:
+                attr["uv_category"] = uv_index_to_category(uv_val)
+            if self.collector.hourly_forecasts_data and "metadata" in self.collector.hourly_forecasts_data:
+                for key in self.collector.hourly_forecasts_data["metadata"]:
+                    try:
+                        attr[key] = iso8601.parse_date(self.collector.hourly_forecasts_data["metadata"][key]).astimezone(tzinfo).isoformat()
+                    except iso8601.ParseError:
+                        attr[key] = self.collector.hourly_forecasts_data["metadata"][key]
+            return attr
+
         for key in self.collector.observations_data["metadata"]:
             try:
                 attr[key] = iso8601.parse_date(self.collector.observations_data["metadata"][key]).astimezone(tzinfo).isoformat()
@@ -277,6 +292,8 @@ class ObservationSensor(SensorBase):
                 return calculate_dew_point(temperature, humidity)
             else:
                 return None
+        elif self.sensor_name == ATTR_API_CURRENT_UV_INDEX:
+            return self._get_current_uv_index()
         else:
             if self.sensor_name in self.collector.observations_data["data"]:
                 if self.collector.observations_data["data"][self.sensor_name] is not None:
@@ -286,6 +303,26 @@ class ObservationSensor(SensorBase):
                         return self.collector.observations_data["data"][self.sensor_name]
             else:
                 return "unavailable"
+
+    def _get_current_uv_index(self):
+        """Return the UV index for the current hour from hourly forecasts."""
+        if not self.collector.hourly_forecasts_data or "data" not in self.collector.hourly_forecasts_data:
+            return None
+        now_utc = datetime.now(timezone.utc)
+        current_uv = None
+        for entry in self.collector.hourly_forecasts_data["data"]:
+            try:
+                entry_time = datetime.fromisoformat(entry["time"].replace("Z", "+00:00"))
+                if entry_time <= now_utc:
+                    current_uv = entry.get("uv")
+                else:
+                    break
+            except (ValueError, KeyError):
+                continue
+        # Fall back to first entry if no past entry found (e.g. stale cache with future-only data)
+        if current_uv is None and self.collector.hourly_forecasts_data["data"]:
+            current_uv = self.collector.hourly_forecasts_data["data"][0].get("uv")
+        return current_uv
 
     @property
     def name(self):
@@ -464,3 +501,19 @@ def calculate_dew_point(temperature, humidity):
     saturation_factor = ((a * temperature) / (b + temperature)) + math.log(humidity / 100.0)
     dew_point = (b * saturation_factor) / (a - saturation_factor)
     return round(dew_point, 1)
+
+
+def uv_index_to_category(uv_index):
+    """Return WHO UV category string for a numeric UV index."""
+    if uv_index is None:
+        return None
+    if uv_index <= 2:
+        return "Low"
+    elif uv_index <= 5:
+        return "Moderate"
+    elif uv_index <= 7:
+        return "High"
+    elif uv_index <= 10:
+        return "Very High"
+    else:
+        return "Extreme"
