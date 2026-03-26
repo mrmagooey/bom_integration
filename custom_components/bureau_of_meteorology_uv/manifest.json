@@ -1,6 +1,6 @@
 {
-  "domain": "bureau_of_meteorology",
-  "name": "Bureau of Meteorology",
+  "domain": "bureau_of_meteorology_uv",
+  "name": "Bureau of Meteorology UV",
   "integration_type": "service",
   "config_flow": true,
   "documentation": "https://github.com/bremor/bureau_of_meteorology",
